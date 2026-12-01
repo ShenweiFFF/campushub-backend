@@ -205,9 +205,9 @@ describe("reservation service", () => {
       endTime: END,
     });
 
-    const cancelled = await cancelReservation(created.id);
+    const cancelled = await cancelReservation(created.id, "student-1");
     expect(cancelled.status).toBe("CANCELLED");
-    const again = await cancelReservation(created.id);
+    const again = await cancelReservation(created.id, "student-1");
     expect(again.status).toBe("CANCELLED");
 
     const active = await listActiveReservationsByUser("student-1");
@@ -231,9 +231,9 @@ describe("reservation service", () => {
       endTime: END,
     });
 
-    const confirmed = await confirmReservation(created.id);
+    const confirmed = await confirmReservation(created.id, "student-1");
     expect(confirmed.status).toBe("CONFIRMED");
-    const confirmedAgain = await confirmReservation(created.id);
+    const confirmedAgain = await confirmReservation(created.id, "student-1");
     expect(confirmedAgain.status).toBe("CONFIRMED");
 
     const other = await createReservation({
@@ -242,8 +242,9 @@ describe("reservation service", () => {
       startTime: "2026-11-02T10:00:00.000Z",
       endTime: "2026-11-02T11:00:00.000Z",
     });
-    const cancelled = await cancelReservation(other.id);
-    await expectAppError(() => confirmReservation(cancelled.id), 400, "VALIDATION_ERROR");
+    const cancelled = await cancelReservation(other.id, "student-2");
+    await expectAppError(() => confirmReservation(cancelled.id, "student-2"), 400, "VALIDATION_ERROR");
+    await expectAppError(() => confirmReservation(cancelled.id, "student-1"), 403, "FORBIDDEN");
   });
 
   it("refuses to confirm when another active reservation overlaps", async () => {
@@ -264,17 +265,17 @@ describe("reservation service", () => {
     });
 
     await expectAppError(
-      () => confirmReservation(blocked._id.toString()),
+      () => confirmReservation(blocked._id.toString(), "student-2"),
       409,
       "DOUBLE_BOOKING",
     );
   });
 
   it("rejects unknown or blank reservation ids", async () => {
-    await expectAppError(() => cancelReservation("not-an-id"), 400, "VALIDATION_ERROR");
-    await expectAppError(() => cancelReservation("   "), 400, "VALIDATION_ERROR");
+    await expectAppError(() => cancelReservation("not-an-id", "student-1"), 400, "VALIDATION_ERROR");
+    await expectAppError(() => cancelReservation("   ", "student-1"), 400, "VALIDATION_ERROR");
     await expectAppError(
-      () => cancelReservation("507f1f77bcf86cd799439011"),
+      () => cancelReservation("507f1f77bcf86cd799439011", "student-1"),
       404,
       "NOT_FOUND",
     );

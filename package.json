@@ -7,7 +7,7 @@
         "dev": "tsc && node dist/app.js",
         "build": "tsc",
         "seed": "tsc && node dist/scripts/seed.js",
-        "lint": "tsc --noEmit",
+        "lint": "tsc --noEmit && node -r ./scripts/eslint-typescript.cjs ./node_modules/eslint/bin/eslint.js src",
         "test": "node --experimental-vm-modules -r ./jest-compiler.cjs ./node_modules/jest/bin/jest.js --coverage",
         "e2e": "playwright test"
     },
@@ -21,13 +21,15 @@
         "@types/supertest": "^7.2.1",
         "@typescript/typescript6": "^6.0.2",
         "eslint": "^10.11.0",
+        "eslint-plugin-security": "^4.2.1",
         "jest": "^30.5.2",
         "mongodb-memory-server": "^11.3.0",
         "prettier": "^3.9.8",
         "supertest": "^7.3.2",
         "ts-jest": "^29.4.15",
         "ts-node": "^10.9.2",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "typescript-eslint": "^8.74.0"
     },
     "dependencies": {
         "express": "^5.2.1",

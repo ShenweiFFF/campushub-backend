@@ -21,6 +21,12 @@ interface ErrorBody {
 const START: string = "2026-11-01T10:00:00.000Z";
 const END: string = "2026-11-01T11:00:00.000Z";
 
+async function bearer(userId: string): Promise<string> {
+  const response = await request(app).post("/api/v1/session").send({ userId });
+  expect(response.status).toBe(200);
+  return `Bearer ${(response.body as { token: string }).token}`;
+}
+
 async function createResource(
   type: "ROOM" | "LAB" = "ROOM",
   isAvailable: boolean = true,
@@ -37,12 +43,16 @@ async function createResource(
 describe("reservation routes", () => {
   it("returns 201 when a reservation is created", async () => {
     const resourceId: string = await createResource();
-    const response = await request(app).post("/api/v1/reservations").send({
-      resourceId,
-      userId: "student-1",
-      startTime: START,
-      endTime: END,
-    });
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", await bearer("student-1"))
+      .send({
+        resourceId,
+        userId: "student-1",
+        startTime: START,
+        endTime: END,
+        $where: "this.userId == 'student-1'",
+      });
 
     expect(response.status).toBe(201);
     const body = response.body as ReservationBody;
@@ -53,19 +63,25 @@ describe("reservation routes", () => {
 
   it("returns 409 when the window overlaps an active reservation", async () => {
     const resourceId: string = await createResource();
-    await request(app).post("/api/v1/reservations").send({
-      resourceId,
-      userId: "student-1",
-      startTime: START,
-      endTime: END,
-    });
+    await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", await bearer("student-1"))
+      .send({
+        resourceId,
+        userId: "student-1",
+        startTime: START,
+        endTime: END,
+      });
 
-    const response = await request(app).post("/api/v1/reservations").send({
-      resourceId,
-      userId: "student-2",
-      startTime: "2026-11-01T10:30:00.000Z",
-      endTime: "2026-11-01T11:30:00.000Z",
-    });
+    const response = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", await bearer("student-2"))
+      .send({
+        resourceId,
+        userId: "student-2",
+        startTime: "2026-11-01T10:30:00.000Z",
+        endTime: "2026-11-01T11:30:00.000Z",
+      });
 
     expect(response.status).toBe(409);
     const body = response.body as ErrorBody;
@@ -73,7 +89,10 @@ describe("reservation routes", () => {
   });
 
   it("returns 400 for a missing payload, a negative range, and an unknown resource", async () => {
-    const missing = await request(app).post("/api/v1/reservations").send({});
+    const missing = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", await bearer("student-1"))
+      .send({});
     expect(missing.status).toBe(400);
     expect((missing.body as ErrorBody).code).toBe("VALIDATION_ERROR");
 
@@ -88,71 +107,106 @@ describe("reservation routes", () => {
     });
 
     const resourceId: string = await createResource();
-    const backwards = await request(app).post("/api/v1/reservations").send({
-      resourceId,
-      userId: "student-1",
-      startTime: END,
-      endTime: START,
-    });
+    const student: string = await bearer("student-1");
+    const backwards = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", student)
+      .send({
+        resourceId,
+        userId: "student-1",
+        startTime: END,
+        endTime: START,
+      });
     expect(backwards.status).toBe(400);
     expect((backwards.body as ErrorBody).code).toBe("VALIDATION_ERROR");
 
-    const unknown = await request(app).post("/api/v1/reservations").send({
-      resourceId: "507f1f77bcf86cd799439011",
-      userId: "student-1",
-      startTime: START,
-      endTime: END,
-    });
+    const unknown = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", student)
+      .send({
+        resourceId: "507f1f77bcf86cd799439011",
+        userId: "student-1",
+        startTime: START,
+        endTime: END,
+      });
     expect(unknown.status).toBe(400);
   });
 
   it("lists, confirms, and cancels a student's reservation", async () => {
     const resourceId: string = await createResource();
-    const created = await request(app).post("/api/v1/reservations").send({
-      resourceId,
-      userId: "student-1",
-      startTime: START,
-      endTime: END,
-    });
+    const student: string = await bearer("student-1");
+    const created = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", student)
+      .send({
+        resourceId,
+        userId: "student-1",
+        startTime: START,
+        endTime: END,
+      });
     const reservation = created.body as ReservationBody;
 
-    const listed = await request(app).get("/api/v1/reservations/user/student-1");
+    const stolen = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}/cancel`)
+      .set("Authorization", await bearer("student-2"));
+    expect(stolen.status).toBe(403);
+    expect((stolen.body as ErrorBody).code).toBe("FORBIDDEN");
+
+    const listed = await request(app)
+      .get("/api/v1/reservations/user/student-1")
+      .set("Authorization", student);
     expect(listed.status).toBe(200);
     expect(listed.body).toEqual([expect.objectContaining({ id: reservation.id, status: "PENDING" })]);
 
-    const confirmed = await request(app).patch(`/api/v1/reservations/${reservation.id}/confirm`);
+    const confirmed = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}/confirm`)
+      .set("Authorization", student);
     expect(confirmed.status).toBe(200);
     expect((confirmed.body as ReservationBody).status).toBe("CONFIRMED");
 
-    const confirmedAgain = await request(app).patch(`/api/v1/reservations/${reservation.id}/confirm`);
+    const confirmedAgain = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}/confirm`)
+      .set("Authorization", student);
     expect(confirmedAgain.status).toBe(200);
     expect((confirmedAgain.body as ReservationBody).status).toBe("CONFIRMED");
 
-    const cancelled = await request(app).patch(`/api/v1/reservations/${reservation.id}/cancel`);
+    const cancelled = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}/cancel`)
+      .set("Authorization", student);
     expect(cancelled.status).toBe(200);
     expect((cancelled.body as ReservationBody).status).toBe("CANCELLED");
 
-    const afterCancel = await request(app).get("/api/v1/reservations/user/student-1");
+    const afterCancel = await request(app)
+      .get("/api/v1/reservations/user/student-1")
+      .set("Authorization", student);
     expect(afterCancel.status).toBe(200);
     expect(afterCancel.body).toEqual([]);
 
-    const confirmCancelled = await request(app).patch(
-      `/api/v1/reservations/${reservation.id}/confirm`,
-    );
+    const confirmCancelled = await request(app)
+      .patch(`/api/v1/reservations/${reservation.id}/confirm`)
+      .set("Authorization", student);
     expect(confirmCancelled.status).toBe(400);
   });
 
   it("returns 400 or 404 for a bad reservation id and a blank user id", async () => {
-    const badId = await request(app).patch("/api/v1/reservations/not-an-id/cancel");
+    const student: string = await bearer("student-1");
+    const badId = await request(app)
+      .patch("/api/v1/reservations/not-an-id/cancel")
+      .set("Authorization", student);
     expect(badId.status).toBe(400);
 
-    const missing = await request(app).patch(
-      "/api/v1/reservations/507f1f77bcf86cd799439011/cancel",
-    );
+    const missing = await request(app)
+      .patch("/api/v1/reservations/507f1f77bcf86cd799439011/cancel")
+      .set("Authorization", student);
     expect(missing.status).toBe(404);
     expect((missing.body as ErrorBody).code).toBe("NOT_FOUND");
 
-    const blankUser = await request(app).get("/api/v1/reservations/user/%20");
+    const anonymous = await request(app).patch("/api/v1/reservations/not-an-id/cancel");
+    expect(anonymous.status).toBe(401);
+
+    const blankUser = await request(app)
+      .get("/api/v1/reservations/user/%20")
+      .set("Authorization", student);
     expect(blankUser.status).toBe(400);
   });
 
@@ -187,6 +241,31 @@ describe("reservation routes", () => {
 
     const badAvailability = await request(app).get("/api/v1/resources").query({ isAvailable: "yes" });
     expect(badAvailability.status).toBe(400);
+  });
+
+  it("rejects a mismatched student and a bad session body", async () => {
+    const resourceId: string = await createResource();
+    const student: string = await bearer("student-1");
+    const impersonated = await request(app)
+      .post("/api/v1/reservations")
+      .set("Authorization", student)
+      .send({
+        resourceId,
+        userId: "student-2",
+        startTime: START,
+        endTime: END,
+      });
+    expect(impersonated.status).toBe(403);
+
+    const otherList = await request(app)
+      .get("/api/v1/reservations/user/student-2")
+      .set("Authorization", student);
+    expect(otherList.status).toBe(403);
+
+    const missingUser = await request(app).post("/api/v1/session").send({});
+    expect(missingUser.status).toBe(400);
+    const blankUser = await request(app).post("/api/v1/session").send({ userId: " " });
+    expect(blankUser.status).toBe(400);
   });
 
   it("returns 200 from the health endpoint", async () => {

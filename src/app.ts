@@ -2,13 +2,15 @@ import express, { Application } from "express";
 import { connectDatabase } from "./config/database";
 import { config } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
+import { sanitizeRequest } from "./middleware/sanitize";
 import healthRouter from "./routes/health.routes";
 import reservationRouter from "./routes/reservation.routes";
 import resourceRouter from "./routes/resource.routes";
 
 const app: Application = express();
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
+app.use(sanitizeRequest);
 app.use("/api/v1", healthRouter);
 app.use("/api/v1", resourceRouter);
 app.use("/api/v1", reservationRouter);

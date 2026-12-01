@@ -17,6 +17,7 @@ export type {
 };
 
 const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
+const sessionTokens: Map<string, string> = new Map();
 
 export class ApiError extends Error {
   readonly status: number;
@@ -61,7 +62,7 @@ export async function fetchResources(type?: string): Promise<Resource[]> {
 export async function createReservation(
   payload: CreateReservationDTO,
 ): Promise<Reservation> {
-  const body: unknown = await request("/reservations", {
+  const body: unknown = await authorized(payload.userId, "/reservations", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -76,7 +77,8 @@ export async function createReservation(
 }
 
 export async function fetchUserReservations(userId: string): Promise<Reservation[]> {
-  const payload: unknown = await request(
+  const payload: unknown = await authorized(
+    userId,
     `/reservations/user/${encodeURIComponent(userId)}`,
   );
   if (!isReservationList(payload)) {
@@ -89,8 +91,9 @@ export async function fetchUserReservations(userId: string): Promise<Reservation
   return payload;
 }
 
-export async function cancelReservation(reservationId: string): Promise<Reservation> {
-  const payload: unknown = await request(
+export async function cancelReservation(reservationId: string, userId: string): Promise<Reservation> {
+  const payload: unknown = await authorized(
+    userId,
     `/reservations/${encodeURIComponent(reservationId)}/cancel`,
     { method: "PATCH" },
   );
@@ -102,6 +105,36 @@ export async function cancelReservation(reservationId: string): Promise<Reservat
     );
   }
   return payload;
+}
+
+async function authorized(userId: string, path: string, init: RequestInit = {}): Promise<unknown> {
+  const token: string = await sessionToken(userId);
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return request(path, { ...init, headers });
+}
+
+async function sessionToken(userId: string): Promise<string> {
+  const cached: string | undefined = sessionTokens.get(userId);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const payload: unknown = await request("/session", {
+    method: "POST",
+    body: JSON.stringify({ userId }),
+  });
+  if (!isSession(payload)) {
+    throw new ApiError(500, "INVALID_RESPONSE", "Session response did not match the API contract.");
+  }
+  sessionTokens.set(userId, payload.token);
+  return payload.token;
+}
+
+function isSession(value: unknown): value is { token: string } {
+  if (value === null || typeof value !== "object") {
+    return false;
+  }
+  return typeof (value as { token?: unknown }).token === "string";
 }
 
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {

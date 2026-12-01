@@ -1,6 +1,8 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
+process.env.JWT_SECRET = process.env.JWT_SECRET ?? "campushub-test-secret-key";
+
 let memoryServer: MongoMemoryServer | undefined;
 
 beforeAll(async (): Promise<void> => {

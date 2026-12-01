@@ -17,6 +17,7 @@ async function main() {
   const uri = memory.getUri();
   process.env.MONGODB_URI = uri;
   process.env.PORT = process.env.PORT || "3000";
+  process.env.JWT_SECRET = process.env.JWT_SECRET || "campushub-e2e-secret-key";
 
   const { default: app } = require("../dist/app.js");
   const { connectDatabase } = require("../dist/config/database.js");

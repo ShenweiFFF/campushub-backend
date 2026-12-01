@@ -165,7 +165,7 @@ export function useReservations(userId: string, refreshKey: number): Reservation
     setCancellingId(reservationId);
     setError(null);
     try {
-      await cancelReservation(reservationId);
+      await cancelReservation(reservationId, trimmedUserId);
       setReloadKey((current: number): number => current + 1);
     } catch (err: unknown) {
       setError(errorMessage(err));

@@ -14,7 +14,7 @@ import {
 const ACTIVE_STATUSES: readonly ReservationStatus[] = ["PENDING", "CONFIRMED"];
 
 const ISO_8601_DATE_TIME: RegExp =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function assertNonEmptyString(value: unknown, fieldName: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -109,8 +109,17 @@ export async function listActiveReservationsByUser(
   return docs.map(toReservationDto);
 }
 
-export async function cancelReservation(id: string): Promise<Reservation> {
+export async function assertActorCanChangeReservation(
+  id: string,
+  actorUserId: string,
+): Promise<void> {
   const doc: ReservationDocument = await findReservationOrThrow(id);
+  assertOwner(doc, actorUserId);
+}
+
+export async function cancelReservation(id: string, actorUserId: string): Promise<Reservation> {
+  const doc: ReservationDocument = await findReservationOrThrow(id);
+  assertOwner(doc, actorUserId);
   if (doc.status !== "CANCELLED") {
     doc.status = "CANCELLED";
     await doc.save();
@@ -118,8 +127,9 @@ export async function cancelReservation(id: string): Promise<Reservation> {
   return toReservationDto(doc);
 }
 
-export async function confirmReservation(id: string): Promise<Reservation> {
+export async function confirmReservation(id: string, actorUserId: string): Promise<Reservation> {
   const doc: ReservationDocument = await findReservationOrThrow(id);
+  assertOwner(doc, actorUserId);
   if (doc.status === "CANCELLED") {
     throw new AppError(
       400,
@@ -145,6 +155,13 @@ export async function confirmReservation(id: string): Promise<Reservation> {
     await doc.save();
   }
   return toReservationDto(doc);
+}
+
+function assertOwner(doc: ReservationDocument, actorUserId: string): void {
+  const actor: string = assertNonEmptyString(actorUserId, "userId");
+  if (doc.userId !== actor) {
+    throw new AppError(403, "FORBIDDEN", "You can only change your own reservation.");
+  }
 }
 
 async function findReservationOrThrow(id: string): Promise<ReservationDocument> {
