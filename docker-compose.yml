@@ -1,0 +1,45 @@
+services:
+  database:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+
+  seed:
+    build: .
+    image: campushub-backend:local
+    depends_on:
+      - database
+    environment:
+      MONGODB_URI: mongodb://database:27017/campushub
+    command:
+      [
+        "sh",
+        "-c",
+        "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do node dist/scripts/seed.js && exit 0; sleep 2; done; exit 1",
+      ]
+    restart: "no"
+
+  backend:
+    image: campushub-backend:local
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+      MONGODB_URI: mongodb://database:27017/campushub
+      JWT_SECRET: ${JWT_SECRET}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
+
+  frontend:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend

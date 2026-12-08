@@ -1,6 +1,7 @@
 import express, { Application } from "express";
 import { connectDatabase } from "./config/database";
 import { config } from "./config/env";
+import { allowClientOrigin } from "./middleware/cors";
 import { errorHandler } from "./middleware/errorHandler";
 import { sanitizeRequest } from "./middleware/sanitize";
 import healthRouter from "./routes/health.routes";
@@ -9,6 +10,7 @@ import resourceRouter from "./routes/resource.routes";
 
 const app: Application = express();
 
+app.use(allowClientOrigin);
 app.use(express.json({ limit: "100kb" }));
 app.use(sanitizeRequest);
 app.use("/api/v1", healthRouter);
@@ -18,7 +20,7 @@ app.use(errorHandler);
 
 async function start(): Promise<void> {
   await connectDatabase();
-  app.listen(config.port, (): void => {
+  app.listen(config.port, "0.0.0.0", (): void => {
     console.log(`CampusHub backend listening on port ${config.port}`);
   });
 }

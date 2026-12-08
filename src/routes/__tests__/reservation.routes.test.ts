@@ -268,6 +268,18 @@ describe("reservation routes", () => {
     expect(blankUser.status).toBe(400);
   });
 
+  it("returns CORS headers for the configured frontend origin", async () => {
+    process.env.CLIENT_ORIGIN = "http://localhost:5173";
+    const allowed = await request(app)
+      .options("/api/v1/health")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "GET");
+    delete process.env.CLIENT_ORIGIN;
+
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+  });
+
   it("returns 200 from the health endpoint", async () => {
     const response = await request(app).get("/api/v1/health");
     expect(response.status).toBe(200);
