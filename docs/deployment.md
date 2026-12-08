@@ -29,6 +29,6 @@ The API container listens on 5000. The web container is nginx on 5173. Nginx ser
 
 `CLIENT_ORIGIN` can be a comma-separated list. A request whose `Origin` is not in that list gets no CORS header. Health checks do not send an `Origin`, so they still work.
 
-Live app: fill in after the first Render deploy.
+Live app: https://campushub-web-ls4d.onrender.com
 
-Live API health: `https://<campushub-api host>/api/v1/health`. A good response is `{ "status": "ok" }`.
+Live API health: https://campushub-api-sxnw.onrender.com/api/v1/health. A good response is `{ "status": "ok" }`.
