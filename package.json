@@ -8,7 +8,7 @@
         "build": "tsc",
         "seed": "tsc && node dist/scripts/seed.js",
         "lint": "tsc --noEmit && node -r ./scripts/eslint-typescript.cjs ./node_modules/eslint/bin/eslint.js src",
-        "test": "node --experimental-vm-modules -r ./jest-compiler.cjs ./node_modules/jest/bin/jest.js --coverage",
+        "test": "node --experimental-vm-modules -r ./jest-compiler.cjs ./node_modules/jest/bin/jest.js --coverage && playwright test",
         "e2e": "playwright test"
     },
     "keywords": [],

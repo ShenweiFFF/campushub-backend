@@ -26,7 +26,7 @@ I did not patch the filter myself. The follow-up named the layer and the predica
 
 The first e2e sketch fought the unit tests. Importing `src/app.ts` also called `listen`, so Jest and Playwright stepped on the same port. The prompt that fixed it was a constraint, not a rewrite: start the server only when `require.main === module`. The browser tests talk to `http://127.0.0.1:5173`, and the API they hit is the one `scripts/e2e-api.cjs` boots on port 3000. I also had to repeat the 409 sentence from `.cursorrules`, because the generated assertion used a different conflict message and the test failed while the product was fine.
 
-`npm test` stays Jest. On the audit run it was 19 tests, all passing, with statement coverage at 99.35% and branch coverage at 98.73%. `npm run e2e` is the Playwright suite (a successful booking and a double-book). Those are split so GitHub Actions can run Jest without installing browsers. Docker Compose was already checked locally: the page on port 5173 booked a room through nginx to the API on port 5000. The public check is a booking on https://campushub-web-ls4d.onrender.com against https://campushub-api-sxnw.onrender.com/api/v1/health.
+`npm test` runs Jest and then Playwright. On the audit run Jest was 19 tests, all passing, with statement coverage at 99.35% and branch coverage at 98.73%. Playwright then passed the booking and the double-book on Chromium, Firefox, and WebKit. `npm run e2e` is only the Playwright half. Docker Compose was already checked locally: the page on port 5173 booked a room through nginx to the API on port 5000. The public check is a booking on https://campushub-web-ls4d.onrender.com against https://campushub-api-sxnw.onrender.com/api/v1/health.
 
 ## Agentic SDLC reflection
 

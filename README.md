@@ -75,7 +75,7 @@ There is no password store. `POST /api/v1/session` with `{ "userId": "student-1"
 
 ## Tests
 
-`npm test` runs the Jest unit and route tests with coverage. The audit run was 19 passed. Statement coverage was 99.35%. `npm run e2e` runs the Playwright booking journeys against a local API and the Vite app. `npm run lint` typechecks `src` and runs ESLint.
+`npm test` runs the Jest unit and route tests, then the Playwright booking journeys. Jest coverage on the audit run was 99.35% statements, from 19 passed tests. `npm run e2e` runs only the Playwright part. `npm run lint` typechecks `src` and runs ESLint.
 
 ## Endpoints
 
