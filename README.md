@@ -30,9 +30,9 @@ Health returns `{ "status": "ok" }`. The hosted page was checked by booking Lect
 
 ## Screencast
 
-Five-minute walkthrough (live booking, `.cursorrules`, and the test run):
+Walkthrough of the live booking, `.cursorrules`, and the test run:
 
-<!-- Replace this line with the public Loom, Zoom, or YouTube URL before the Canvas submission. -->
+https://github.com/ShenweiFFF/campushub-backend/releases/download/v1.0.0/campushub-screencast.mp4
 
 ## Run with Docker
 
