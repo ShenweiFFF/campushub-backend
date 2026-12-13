@@ -34,5 +34,10 @@
     "dependencies": {
         "express": "^5.2.1",
         "mongoose": "^9.10.2"
+    },
+    "overrides": {
+        "mongodb-memory-server-core": {
+            "mongodb": "7.10.0"
+        }
     }
 }
